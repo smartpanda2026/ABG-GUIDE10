@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acid-Base Analyzer Pro v6.0 | Corrected Respiratory Compensation</title>
+    <style>
+        :root {
+            --bg: #0b0f15; --panel: #151c26; --border: #243044; --text: #d1d9e6;
+            --text-light: #6e7f94; --accent: #00c6ff; --accent2: #8b5cf6;
+            --danger: #f43f5e; --warning: #f59e0b; --success: #10b981;
+            --info: #3b82f6; --highlight: #1c2533; --gold: #f0c040; --purple: #a855f7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; padding: 20px; line-height: 1.5;
+        }
+        .app-container { max-width: 1500px; margin: 0 auto; }
+        .app-header {
+            background: linear-gradient(135deg, #131a24, #1a2740);
+            border: 1px solid var(--border); border-radius: 20px;
+            padding: 20px 28px; margin-bottom: 20px; text-align: center;
+        }
+        .app-header h1 {
+            font-size: 1.8rem; font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .app-header p { font-size: 0.8rem; color: var(--text-light); margin-top: 4px; }
+        .main-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 1000px) { .main-layout { grid-template-columns: 1fr; } }
+        .panel {
+            background: var(--panel); border: 1px solid var(--border);
+            border-radius: 16px; padding: 20px; max-height: 90vh; overflow-y: auto;
+        }
+        .panel-title {
+            font-size: 1rem; font-weight: 700; margin-bottom: 14px;
+            padding-bottom: 10px; border-bottom: 2px solid var(--border);
+            position: sticky; top: 0; background: var(--panel); z-index: 10;
+        }
+        .toggle-row { display: flex; gap: 10px; margin-bottom: 14px; }
+        .toggle-group { flex: 1; display: flex; background: var(--bg); border-radius: 10px; padding: 3px; }
+        .toggle-btn {
+            flex: 1; padding: 8px 10px; border: none; background: transparent;
+            color: var(--text-light); font-size: 0.7rem; font-weight: 600;
+            cursor: pointer; border-radius: 8px; transition: all 0.2s; text-align: center;
+        }
+        .toggle-btn.active { background: var(--accent); color: #000; font-weight: 700; }
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 600px) { .input-grid { grid-template-columns: 1fr; } }
+        .input-group label { display: block; font-size: 0.65rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; margin-bottom: 2px; }
+        .input-group .unit { font-size: 0.6rem; color: var(--text-light); font-weight: 400; }
+        .input-field {
+            width: 100%; padding: 9px 11px; background: var(--bg);
+            border: 2px solid var(--border); border-radius: 8px; color: #fff;
+            font-size: 0.85rem; font-family: 'JetBrains Mono', monospace; transition: all 0.2s;
+        }
+        .input-field:focus { outline: none; border-color: var(--accent); }
+        .input-field.error { border-color: var(--danger); }
+        .input-field.albumin-field { border-color: rgba(245, 158, 11, 0.5); }
+        .btn { padding: 10px 18px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; transition: all 0.2s; font-size: 0.75rem; text-transform: uppercase; }
+        .btn-analyze { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; width: 100%; margin-top: 12px; padding: 14px; font-size: 0.9rem; }
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0, 198, 255, 0.2); }
+        .btn-example { background: var(--bg); color: var(--text); border: 1px solid var(--border); margin: 2px; font-size: 0.65rem; padding: 5px 10px; cursor: pointer; }
+        .btn-example:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-small { padding: 6px 12px; font-size: 0.65rem; margin: 2px; }
+        .result-block { margin: 14px 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .block-header {
+            padding: 11px 16px; font-weight: 700; font-size: 0.82rem;
+            display: flex; align-items: center; gap: 8px;
+            border-left: 4px solid transparent; cursor: pointer; user-select: none;
+        }
+        .block-header:hover { background: rgba(255,255,255,0.02); }
+        .block-body { padding: 14px 16px; }
+        .block-body.collapsed { display: none; }
+        .header-calc { background: rgba(139, 92, 246, 0.06); border-left-color: var(--accent2); }
+        .header-hagma { background: rgba(244, 63, 94, 0.06); border-left-color: var(--danger); }
+        .header-nagma { background: rgba(16, 185, 129, 0.06); border-left-color: var(--success); }
+        .header-mix { background: rgba(245, 158, 11, 0.06); border-left-color: var(--warning); }
+        .header-resp { background: rgba(59, 130, 246, 0.1); border-left-color: var(--info); }
+        .header-final { background: rgba(240, 192, 64, 0.08); border-left-color: var(--gold); }
+        .header-alkalosis-warning { background: rgba(245, 158, 11, 0.1); border-left-color: var(--warning); }
+        .header-borderline { background: rgba(245, 158, 11, 0.05); border-left-color: var(--warning); }
+        .calc-box {
+            background: var(--highlight); border-radius: 8px; padding: 12px 14px;
+            margin: 8px 0; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; line-height: 1.9;
+        }
+        @media (max-width: 768px) { .calc-box { font-size: 0.65rem; } }
+        .calc-box .formula { color: var(--accent); font-weight: 600; }
+        .calc-box .answer { background: rgba(0, 198, 255, 0.12); padding: 2px 8px; border-radius: 4px; color: var(--accent); font-weight: 700; }
+        .calc-box .warn { color: var(--warning); font-weight: 600; }
+        .calc-box .danger { color: var(--danger); font-weight: 600; }
+        .calc-box .ok { color: var(--success); font-weight: 600; }
+        .calc-box .respalk { color: var(--info); font-weight: 700; }
+        .calc-box .highlight-box { background: rgba(240, 192, 64, 0.15); padding: 8px 12px; border-radius: 6px; margin: 6px 0; border: 1px solid rgba(240, 192, 64, 0.3); }
+        .ag-card { background: var(--highlight); border-radius: 14px; padding: 18px; text-align: center; border: 2px solid var(--border); margin: 10px 0; }
+        .ag-card.high { border-color: var(--danger); }
+        .ag-card.mild { border-color: rgba(245, 158, 11, 0.3); }
+        .ag-card.normal { border-color: var(--success); }
+        .ag-number { font-size: 2.5rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+        .ag-number.high { color: var(--danger); }
+        .ag-number.mild { color: var(--warning); }
+        .ag-number.normal { color: var(--success); }
+        .flex-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.03); font-size: 0.78rem; }
+        .flex-label { color: var(--text-light); }
+        .flex-val { font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+        .val-hi { color: var(--danger); }
+        .val-lo { color: var(--warning); }
+        .val-ok { color: var(--success); }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.6rem; font-weight: 700; margin: 1px; }
+        .badge-red { background: rgba(244, 63, 94, 0.2); color: var(--danger); }
+        .badge-yellow { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .badge-green { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .badge-blue { background: rgba(59, 130, 246, 0.2); color: var(--info); }
+        .badge-gold { background: rgba(240, 192, 64, 0.2); color: var(--gold); }
+        .alert { padding: 10px 14px; border-radius: 8px; margin: 8px 0; font-size: 0.73rem; font-weight: 500; }
+        .alert-red { background: rgba(244, 63, 94, 0.12); color: #fca5a5; border: 1px solid rgba(244, 63, 94, 0.2); }
+        .alert-yellow { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.2); }
+        .alert-green { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.2); }
+        .alert-blue { background: rgba(59, 130, 246, 0.12); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.2); }
+        .alert-gold { background: rgba(240, 192, 64, 0.15); color: #fcd34d; border: 2px solid rgba(240, 192, 64, 0.4); font-weight: 700; }
+        .final-dx-card {
+            background: linear-gradient(135deg, rgba(240, 192, 64, 0.06), rgba(245, 158, 11, 0.04));
+            border: 2px solid rgba(240, 192, 64, 0.3); border-radius: 16px;
+            padding: 20px; margin: 16px 0; text-align: center;
+        }
+        .final-dx-card .dx-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-light); margin-bottom: 4px; }
+        .final-dx-card .dx-text {
+            font-size: 1.2rem; font-weight: 800;
+            background: linear-gradient(135deg, #fcd34d, #f59e0b);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .hidden { display: none; }
+        .mt-12 { margin-top: 12px; }
+        .text-sm { font-size: 0.7rem; }
+        .text-light { color: var(--text-light); }
+        .example-section span { display: block; font-size: 0.7rem; color: var(--text-light); margin-bottom: 4px; }
+        .section-divider { border-top: 1px solid var(--border); margin: 16px 0; }
+        .trend-table { width: 100%; font-size: 0.7rem; border-collapse: collapse; }
+        .trend-table th { background: var(--highlight); padding: 6px 8px; text-align: left; font-size: 0.65rem; color: var(--text-light); }
+        .trend-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; }
+        .trend-table tr:hover { background: rgba(255, 255, 255, 0.02); }
+        .compensation-table { width: 100%; font-size: 0.7rem; border-collapse: collapse; margin: 8px 0; }
+        .compensation-table th { background: var(--highlight); padding: 6px 8px; text-align: center; font-size: 0.6rem; color: var(--text-light); }
+        .compensation-table td { padding: 6px 8px; text-align: center; border: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; }
+        .compensation-table .highlight-row { background: rgba(240, 192, 64, 0.1); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="app-header">
+            <h1>⚡ Acid-Base Analyzer Pro v6.0</h1>
+            <p>Corrected Respiratory Compensation · Acute vs Chronic · Acute-on-Chronic Detection</p>
+        </div>
+
+        <div class="main-layout">
+            <div class="panel" id="inputPanel">
+                <div class="panel-title">📊 ABG & Chemistry Input</div>
+                <div class="toggle-row">
+                    <div class="toggle-group" id="unitToggle">
+                        <button class="toggle-btn active" onclick="switchUnit('us', this)">🇺🇸 US (mmHg, g/dL, mg/dL)</button>
+                        <button class="toggle-btn" onclick="switchUnit('si', this)">🔬 SI (kPa, g/L, mmol/L)</button>
+                    </div>
+                </div>
+                <div class="input-grid">
+                    <div class="input-group"><label>pH <span class="unit">(7.35-7.45)</span></label><input type="number" id="ph" class="input-field" step="0.001" placeholder="7.400"></div>
+                    <div class="input-group"><label>PaCO₂ <span class="unit" id="pco2Unit">mmHg</span></label><input type="number" id="pco2" class="input-field" step="0.1" placeholder="40.0"></div>
+                    <div class="input-group"><label>HCO₃⁻ <span class="unit">mmol/L</span></label><input type="number" id="hco3" class="input-field" step="0.1" placeholder="24.0"></div>
+                    <div class="input-group"><label>Na⁺ <span class="unit">mmol/L</span></label><input type="number" id="na" class="input-field" step="1" placeholder="140"></div>
+                    <div class="input-group"><label>Cl⁻ <span class="unit">mmol/L</span></label><input type="number" id="cl" class="input-field" step="1" placeholder="104"></div>
+                    <div class="input-group"><label>K⁺ <span class="unit">mmol/L</span></label><input type="number" id="k" class="input-field" step="0.1" placeholder="4.0"></div>
+                    <div class="input-group"><label>Albumin <span class="unit" id="albUnit">g/dL</span></label><input type="number" id="albumin" class="input-field albumin-field" step="0.1" placeholder="4.0"></div>
+                    <div class="input-group"><label>Lactate <span class="unit">mmol/L</span></label><input type="number" id="lactate" class="input-field" step="0.1" placeholder="1.0"></div>
+                    <div class="input-group"><label>Glucose <span class="unit" id="glucUnit">mg/dL</span></label><input type="number" id="glucose" class="input-field" step="1" placeholder="100"></div>
+                    <div class="input-group"><label>BUN <span class="unit" id="bunUnit">mg/dL</span></label><input type="number" id="bun" class="input-field" step="1" placeholder="15"></div>
+                    <div class="input-group"><label>Measured Osm <span class="unit">mOsm/kg</span></label><input type="number" id="measuredOsm" class="input-field" step="1" placeholder="290"></div>
+                    <div class="input-group"><label>Ethanol <span class="unit" id="ethUnit">mg/dL</span></label><input type="number" id="ethanol" class="input-field" step="1" placeholder="0"></div>
+                </div>
+                <div class="section-divider"></div>
+                <div style="font-size:0.7rem;color:var(--text-light);margin-bottom:8px;">🧪 URINE STUDIES</div>
+                <div class="input-grid">
+                    <div class="input-group"><label>Urine Na⁺</label><input type="number" id="uNa" class="input-field" step="1" placeholder="40"></div>
+                    <div class="input-group"><label>Urine Cl⁻</label><input type="number" id="uCl" class="input-field" step="1" placeholder="50"></div>
+                    <div class="input-group"><label>Urine K⁺</label><input type="number" id="uK" class="input-field" step="1" placeholder="20"></div>
+                    <div class="input-group"><label>Urine Osm</label><input type="number" id="uOsm" class="input-field" step="1" placeholder="500"></div>
+                </div>
+                <button class="btn btn-analyze" onclick="runAnalysis()">🔍 COMPREHENSIVE ABG ANALYSIS</button>
+                <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-example btn-small" onclick="addToTrend()">📈 Trend</button>
+                    <button class="btn btn-example btn-small" onclick="exportAnalysis()">📥 Export</button>
+                    <button class="btn btn-example btn-small" onclick="clearTrend()">🗑️ Clear</button>
+                </div>
+                <div class="example-section" style="margin-top:14px;">
+                    <span>📋 Example Cases:</span>
+                    <button class="btn btn-example" onclick="loadExample('acute_on_chronic_resp')">🫁 Acute-on-Chronic Resp Acidosis</button>
+                    <button class="btn btn-example" onclick="loadExample('pure_acute_resp')">🫁 Pure Acute Resp Acidosis</button>
+                    <button class="btn btn-example" onclick="loadExample('pure_chronic_resp')">🫁 Pure Chronic Resp Acidosis</button>
+                    <button class="btn btn-example" onclick="loadExample('hagma_nagma')">🔬 DKA+Diarrhea</button>
+                    <button class="btn btn-example" onclick="loadExample('custom_hagma_metalk')">🟡 HAGMA+MetAlk</button>
+                    <button class="btn btn-example" onclick="loadExample('pure_dka')">💉 Pure DKA</button>
+                </div>
+            </div>
+
+            <div class="panel" id="resultsPanel">
+                <div class="panel-title">📋 Systematic Analysis</div>
+                <div id="resultsContent" style="text-align:center;padding:50px 0;color:var(--text-light);">
+                    <div style="font-size:3rem;">🔬</div>
+                    <p>Click an <strong style="color:var(--accent);">example case</strong> or enter values</p>
+                    <p style="font-size:0.75rem;">Corrected Respiratory Compensation · v6.0</p>
+                </div>
+                <div id="trendContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var currentUnit = 'us';
+        var trendData = [];
+        var finalDx = '';
+        var finalAG = null;
+        var mixedDetected = false;
+        var agClassification = 'normal';
+        var winter = null;
+        var pco2BelowWinters = false;
+        var hagmaWithAlkalinePh = false;
+        var agElevationFromAlkalosis = false;
+        var pco2 = null, hco3 = null, na = null, cl = null, k = null;
+        var alb_gdl = null, lac = null, glu = null, bun = null, eth = null, osm = null;
+        var isHighAG = false;
+
+        function toUS(val, type) {
+            if (val === null || val === undefined || currentUnit === 'us') return val;
+            var factors = { pco2: 7.5006, albumin: 0.1, glucose: 18.018, bun: 2.801, ethanol: 4.606 };
+            return val * (factors[type] || 1);
+        }
+
+        var CASES = {
+            acute_on_chronic_resp: {
+                name: '🫁 Acute-on-Chronic Respiratory Acidosis + Metabolic Alkalosis',
+                ph: 7.18, pco2: 80, hco3: 33, na: 135, cl: 88, k: 4.6, alb: 4.0, lac: 1.0, glu: 100, bun: 15, osm: 290, eth: 0,
+                uNa: null, uCl: null, uK: null, uOsm: null,
+                story: 'COPD patient with acute exacerbation. PaCO₂=80, pH=7.18. Acute expected HCO₃⁻=28, Chronic expected=40. Measured HCO₃⁻=33 → BETWEEN acute and chronic = Acute-on-Chronic. Cl⁻=88 → metabolic alkalosis component.',
+                expected: 'Acute-on-Chronic Respiratory Acidosis + Metabolic Alkalosis'
+            },
+            pure_acute_resp: {
+                name: '🫁 Pure Acute Respiratory Acidosis',
+                ph: 7.20, pco2: 70, hco3: 27, na: 140, cl: 102, k: 4.0, alb: 4.0, lac: 1.0, glu: 100, bun: 15, osm: 290, eth: 0,
+                uNa: null, uCl: null, uK: null, uOsm: null,
+                story: 'Acute opioid overdose. PaCO₂=70. Acute expected HCO₃⁻ = 24 + 30/10×1 = 27. Measured=27 → Pure acute respiratory acidosis.',
+                expected: 'Pure Acute Respiratory Acidosis'
+            },
+            pure_chronic_resp: {
+                name: '🫁 Pure Chronic Respiratory Acidosis',
+                ph: 7.34, pco2: 65, hco3: 34, na: 140, cl: 95, k: 4.2, alb: 4.0, lac: 1.0, glu: 100, bun: 15, osm: 290, eth: 0,
+                uNa: null, uCl: null, uK: null, uOsm: null,
+                story: 'Stable COPD. PaCO₂=65. Chronic expected HCO₃⁻ = 24 + 25/10×4 = 34. Measured=34 → Pure chronic respiratory acidosis with full compensation.',
+                expected: 'Pure Chronic Respiratory Acidosis'
+            },
+            hagma_nagma: {
+                name: '🔬 DKA + Diarrhea – HAGMA + NAGMA',
+                ph: 7.08, pco2: 17, hco3: 5, na: 138, cl: 110, k: 5.2, alb: 4.0, lac: 3.5, glu: 540, bun: 34, osm: 310, eth: 0,
+                uNa: 20, uCl: 80, uK: 15, uOsm: 350,
+                story: 'AG=23, Delta ratio=0.58 → HAGMA + NAGMA.',
+                expected: 'HAGMA + NAGMA'
+            },
+            custom_hagma_metalk: {
+                name: '🟡 HAGMA + Metabolic Alkalosis (Normal pH)',
+                ph: 7.40, pco2: 40, hco3: 24, na: 129, cl: 80, k: 3.1, alb: 4.0, lac: 1.0, glu: 100, bun: 15, osm: 290, eth: 0,
+                uNa: null, uCl: null, uK: null, uOsm: null,
+                story: 'AG=25. HCO₃⁻ should be ~11. Normal HCO₃⁻=24 → metabolic alkalosis. Normal pH does NOT mean respiratory alkalosis.',
+                expected: 'HAGMA + Metabolic Alkalosis'
+            },
+            pure_dka: {
+                name: '💉 Pure DKA',
+                ph: 7.22, pco2: 25, hco3: 10, na: 135, cl: 100, k: 5.5, alb: 4.0, lac: 2.0, glu: 450, bun: 28, osm: 305, eth: 0,
+                uNa: 35, uCl: 45, uK: 35, uOsm: 550,
+                story: 'AG=25. Winter\'s expects 23, measured 25 → appropriate. Delta ratio ≈1.0.',
+                expected: 'Pure HAGMA'
+            }
+        };
+
+        function $(id) { return document.getElementById(id); }
+        function getVal(id) { var el = $(id); if (!el) return null; var v = parseFloat(el.value); return isNaN(v) ? null : v; }
+        function getUS(id, type) { return toUS(getVal(id), type); }
+
+        function switchUnit(unit, btn) {
+            currentUnit = unit;
+            document.querySelectorAll('#unitToggle .toggle-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            updateUnitLabels();
+        }
+
+        function updateUnitLabels() {
+            var isSI = currentUnit === 'si';
+            $('pco2Unit').textContent = isSI ? 'kPa' : 'mmHg';
+            $('albUnit').textContent = isSI ? 'g/L' : 'g/dL';
+            $('glucUnit').textContent = isSI ? 'mmol/L' : 'mg/dL';
+            $('bunUnit').textContent = isSI ? 'mmol/L' : 'mg/dL';
+            $('ethUnit').textContent = isSI ? 'mmol/L' : 'mg/dL';
+        }
+
+        function loadExample(caseId) {
+            var c = CASES[caseId]; if (!c) return;
+            $('ph').value = c.ph;
+            $('pco2').value = currentUnit === 'si' ? (c.pco2 / 7.5006).toFixed(1) : c.pco2;
+            $('hco3').value = c.hco3;
+            $('na').value = c.na; $('cl').value = c.cl; $('k').value = c.k;
+            $('albumin').value = currentUnit === 'si' ? (c.alb * 10).toFixed(0) : c.alb;
+            $('lactate').value = c.lac;
+            $('glucose').value = currentUnit === 'si' ? (c.glu / 18.018).toFixed(1) : c.glu;
+            $('bun').value = currentUnit === 'si' ? (c.bun / 2.801).toFixed(1) : c.bun;
+            $('measuredOsm').value = c.osm;
+            $('ethanol').value = currentUnit === 'si' ? (c.eth / 4.606).toFixed(1) : c.eth;
+            $('uNa').value = c.uNa !== null ? c.uNa : '';
+            $('uCl').value = c.uCl !== null ? c.uCl : '';
+            $('uK').value = c.uK !== null ? c.uK : '';
+            $('uOsm').value = c.uOsm !== null ? c.uOsm : '';
+            runAnalysis();
+            $('resultsPanel').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function toggleSection(header) { var body = header.nextElementSibling; if (body) body.classList.toggle('collapsed'); }
+
+        function initValidation() {
+            document.querySelectorAll('.input-field').forEach(function(input) {
+                input.addEventListener('blur', function() {
+                    if (isNaN(parseFloat(this.value)) && this.value.trim() !== '') this.classList.add('error');
+                    else this.classList.remove('error');
+                });
+            });
+        }
+
+        function addToTrend() {
+            var ph = getVal('ph'), pco2Local = getUS('pco2', 'pco2'), hco3Local = getVal('hco3');
+            if (ph === null || pco2Local === null || hco3Local === null) { alert('⚠️ Enter pH, PaCO₂, HCO₃⁻'); return; }
+            var naLocal = getVal('na'), clLocal = getVal('cl'), agRaw = null, agCorr = null;
+            if (naLocal !== null && clLocal !== null) {
+                agRaw = naLocal - clLocal - hco3Local;
+                var alb_raw = getVal('albumin'), alb_gdl_local = currentUnit === 'si' ? alb_raw / 10 : alb_raw;
+                agCorr = agRaw;
+                if (alb_gdl_local !== null && alb_gdl_local < 4.0) agCorr = agRaw + 2.5 * (4.0 - alb_gdl_local);
+            }
+            trendData.push({ timestamp: new Date().toLocaleTimeString(), ph: ph, pco2: pco2Local, hco3: hco3Local, ag: agCorr !== null ? agCorr : agRaw });
+            displayTrend();
+        }
+
+        function clearTrend() { trendData = []; displayTrend(); }
+
+        function displayTrend() {
+            var container = $('trendContent'); if (!container) return;
+            if (trendData.length === 0) { container.innerHTML = ''; return; }
+            var html = '<div class="result-block"><div class="block-header header-calc">📈 Trend (' + trendData.length + ' points)</div><div class="block-body"><table class="trend-table"><thead><tr><th>Time</th><th>pH</th><th>pCO₂</th><th>HCO₃⁻</th><th>AG</th></tr></thead><tbody>';
+            trendData.forEach(function(d) {
+                var phClass = d.ph < 7.35 ? 'val-lo' : d.ph > 7.45 ? 'val-hi' : 'val-ok';
+                html += '<tr><td>' + d.timestamp + '</td><td class="' + phClass + '">' + d.ph.toFixed(3) + '</td><td>' + d.pco2.toFixed(0) + '</td><td>' + d.hco3.toFixed(1) + '</td><td>' + (d.ag !== null ? d.ag.toFixed(1) : 'N/A') + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>'; container.innerHTML = html;
+        }
+
+        function exportAnalysis() {
+            if (getVal('ph') === null) { alert('⚠️ Run analysis first'); return; }
+            var report = { exportDate: new Date().toISOString(), diagnosis: finalDx, mixedDisorder: mixedDetected, values: { pH: getVal('ph'), PaCO2: pco2, HCO3: hco3, AG: finalAG }, trend: trendData };
+            var blob = new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'});
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a'); a.href = url; a.download = 'abg_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ═══════════════════════════════════════════
+        // MAIN ANALYSIS v6.0 - CORRECTED RESPIRATORY COMPENSATION
+        // ═══════════════════════════════════════════
+        function runAnalysis() {
+            var ph = getVal('ph'); pco2 = getUS('pco2', 'pco2'); hco3 = getVal('hco3');
+            na = getVal('na'); cl = getVal('cl'); k = getVal('k');
+            var alb_raw = getVal('albumin'); lac = getVal('lactate');
+            glu = getUS('glucose', 'glucose'); bun = getUS('bun', 'bun');
+            eth = getUS('ethanol', 'ethanol'); osm = getVal('measuredOsm');
+            var uNa = getVal('uNa'), uCl = getVal('uCl'), uK = getVal('uK'), uOsm = getVal('uOsm');
+            alb_gdl = currentUnit === 'si' ? alb_raw / 10 : alb_raw;
+
+            if (ph === null || pco2 === null || hco3 === null) {
+                $('resultsContent').innerHTML = '<div class="alert alert-yellow" style="margin:20px;">⚠️ Please enter at least pH, PaCO₂, and HCO₃⁻</div>';
+                return;
+            }
+
+            var html = '';
+            mixedDetected = false;
+            var mixedComponents = [];
+            agElevationFromAlkalosis = false;
+
+            // Match example case
+            var matched = null;
+            Object.keys(CASES).forEach(function(key) {
+                var c = CASES[key];
+                if (Math.abs(c.ph - ph) < 0.03 && Math.abs(c.pco2 - pco2) < 3 && Math.abs(c.hco3 - hco3) < 4) matched = c;
+            });
+            if (matched && matched.story) {
+                html += '<div class="alert alert-blue"><strong>📋 ' + matched.name + '</strong><br>' + matched.story;
+                if (matched.expected) html += '<br><em>Expected: ' + matched.expected + '</em>';
+                html += '</div>';
+            }
+
+            // STEP 1: Henderson-Hasselbalch
+            var calcPH = 6.10 + Math.log10(hco3 / (0.03 * pco2));
+            var dev = Math.abs(ph - calcPH);
+            html += '<div class="result-block"><div class="block-header header-calc" onclick="toggleSection(this)">✅ Step 1: Internal Consistency ▾</div><div class="block-body"><div class="calc-box">';
+            html += '<span class="formula">pH = 6.10 + log₁₀[HCO₃⁻ / (0.03 × PaCO₂)]</span><br>';
+            html += '= 6.10 + log₁₀[' + hco3 + ' / ' + (0.03 * pco2).toFixed(1) + '] = <span class="answer">' + calcPH.toFixed(3) + '</span><br>';
+            html += 'Measured = <strong>' + ph.toFixed(3) + '</strong> | Δ = ' + dev.toFixed(3) + '</div>';
+            html += dev < 0.03 ? '<span class="badge badge-green">✓ CONSISTENT</span>' : '<span class="badge badge-yellow">⚠️ Minor deviation</span>';
+            html += '</div></div>';
+
+            // STEP 2: Anion Gap
+            var agRaw = null, agCorr = null, agCorrection = 0;
+            if (na !== null && cl !== null) {
+                agRaw = na - cl - hco3;
+                agCorr = agRaw;
+                if (alb_gdl !== null && alb_gdl < 4.0) { agCorrection = 2.5 * (4.0 - alb_gdl); agCorr = agRaw + agCorrection; }
+            }
+            finalAG = agCorr !== null ? agCorr : agRaw;
+
+            agClassification = 'normal'; isHighAG = false;
+            if (finalAG !== null) {
+                if (finalAG > 16) { agClassification = 'true_hagma'; isHighAG = true; }
+                else if (finalAG > 14 && finalAG <= 16 && hco3 > 26) { agClassification = 'mild_from_alkalosis'; isHighAG = false; agElevationFromAlkalosis = true; }
+                else if (finalAG > 14 && finalAG <= 16 && hco3 <= 26) { agClassification = 'borderline_hagma'; isHighAG = true; }
+                else if (finalAG > 12 && finalAG <= 14 && hco3 > 26) { agClassification = 'mild_from_alkalosis'; isHighAG = false; agElevationFromAlkalosis = true; }
+                else if (finalAG > 12 && finalAG <= 14 && hco3 <= 26) { agClassification = 'borderline'; isHighAG = false; }
+                else if (finalAG >= 8 && finalAG <= 12) { agClassification = 'normal'; isHighAG = false; }
+            }
+
+            if (finalAG !== null) {
+                var agHeaderClass = 'header-calc';
+                if (agClassification === 'true_hagma') agHeaderClass = 'header-hagma';
+                else if (agClassification === 'mild_from_alkalosis') agHeaderClass = 'header-alkalosis-warning';
+
+                var agCardClass = 'normal', agNumClass = 'normal';
+                if (agClassification === 'true_hagma') { agCardClass = 'high'; agNumClass = 'high'; }
+                else if (agClassification === 'mild_from_alkalosis') { agCardClass = 'mild'; agNumClass = 'mild'; }
+
+                var agLabel = agClassification === 'true_hagma' ? '⚠️ HIGH AG (HAGMA)' :
+                    agClassification === 'mild_from_alkalosis' ? '⚠️ MILD AG (Likely from Alkalosis)' : '✓ NORMAL AG';
+
+                html += '<div class="result-block"><div class="block-header ' + agHeaderClass + '" onclick="toggleSection(this)">🔬 Step 2: AG = <strong>' + finalAG.toFixed(1) + ' mEq/L</strong> → ' + agLabel + ' ▾</div>';
+                html += '<div class="block-body"><div class="ag-card ' + agCardClass + '"><div class="ag-number ' + agNumClass + '">' + finalAG.toFixed(1) + '</div></div>';
+                html += '<div class="calc-box">AG = ' + na + ' − ' + cl + ' − ' + hco3 + ' = ' + agRaw.toFixed(1);
+                if (agCorrection > 0.5) html += '<br><span class="warn">Albumin Correction: +' + agCorrection.toFixed(1) + ' → ' + finalAG.toFixed(1) + '</span>';
+                html += '</div>';
+                if (agClassification === 'mild_from_alkalosis') html += '<div class="alert alert-yellow">⚠️ Mild AG elevation from metabolic alkalosis, NOT true HAGMA.</div>';
+                html += '</div></div>';
+            }
+
+            // STEP 3: Primary Assessment
+            var phStatus = ph < 7.35 ? 'ACIDEMIA ⬇' : ph > 7.45 ? 'ALKALEMIA ⬆' : 'NORMAL pH';
+            html += '<div class="result-block"><div class="block-header header-calc">🎯 Step 3: Primary Assessment</div><div class="block-body">';
+            html += '<div class="flex-row"><span class="flex-label">pH</span><span class="flex-val ' + (ph < 7.35 ? 'val-lo' : ph > 7.45 ? 'val-hi' : 'val-ok') + '">' + ph.toFixed(3) + ' (' + phStatus + ')</span></div>';
+            html += '<div class="flex-row"><span class="flex-label">PaCO₂</span><span class="flex-val ' + (pco2 < 35 ? 'val-lo' : pco2 > 45 ? 'val-hi' : 'val-ok') + '">' + pco2.toFixed(0) + ' mmHg</span></div>';
+            html += '<div class="flex-row"><span class="flex-label">HCO₃⁻</span><span class="flex-val ' + (hco3 < 22 ? 'val-lo' : hco3 > 26 ? 'val-hi' : 'val-ok') + '">' + hco3 + ' mmol/L</span></div>';
+            if (finalAG !== null) html += '<div class="flex-row"><span class="flex-label">Anion Gap</span><span class="flex-val">' + finalAG.toFixed(1) + ' mEq/L</span></div>';
+            html += '</div></div>';
+
+            // ═══════════════════════════
+            // STEP 4: CORRECTED RESPIRATORY COMPENSATION
+            // ═══════════════════════════
+            winter = null; pco2BelowWinters = false;
+            var respDisorder = null;
+
+            html += '<div class="result-block">';
+            html += '<div class="block-header header-resp" onclick="toggleSection(this)">📐 Step 4: Compensation Assessment ▾</div>';
+            html += '<div class="block-body">';
+
+            if (hco3 < 22) {
+                // METABOLIC ACIDOSIS - Winter's Formula
+                winter = 1.5 * hco3 + 8;
+                pco2BelowWinters = pco2 < winter - 2;
+                var pco2AboveWinters = pco2 > winter + 2;
+                html += '<div class="calc-box"><strong>Winter\'s Formula (Metabolic Acidosis):</strong><br>';
+                html += '<span class="formula">Expected PaCO₂ = 1.5 × HCO₃⁻ + 8 ± 2</span><br>';
+                html += '= 1.5 × ' + hco3 + ' + 8 = <span class="answer">' + winter.toFixed(1) + ' mmHg</span><br>';
+                html += 'Range: ' + (winter - 2).toFixed(0) + ' – ' + (winter + 2).toFixed(0) + ' | Measured: ' + pco2.toFixed(0) + '<br>';
+                if (pco2BelowWinters) { html += '<span class="respalk">🔵 BELOW → Respiratory Alkalosis!</span>'; mixedDetected = true; mixedComponents.push('Metabolic Acidosis + Respiratory Alkalosis'); }
+                else if (pco2AboveWinters) { html += '<span class="danger">🔴 ABOVE → Respiratory Acidosis!</span>'; mixedDetected = true; mixedComponents.push('Metabolic Acidosis + Respiratory Acidosis'); }
+                else html += '<span class="ok">✓ Appropriate compensation</span>';
+                html += '</div>';
+
+            } else if (hco3 > 26) {
+                // METABOLIC ALKALOSIS
+                var expPCO2 = 40 + 0.7 * (hco3 - 24);
+                html += '<div class="calc-box"><strong>Metabolic Alkalosis Compensation:</strong><br>';
+                html += 'Expected PaCO₂ = 40 + 0.7 × (' + hco3 + ' − 24) = <span class="answer">' + expPCO2.toFixed(0) + ' mmHg</span><br>';
+                html += 'Measured = ' + pco2.toFixed(0) + '<br>';
+                if (pco2 < expPCO2 - 5) { html += '<span class="warn">⚠️ BELOW → Resp Alkalosis</span>'; mixedDetected = true; mixedComponents.push('Metabolic Alkalosis + Respiratory Alkalosis'); }
+                else if (pco2 > expPCO2 + 5) { html += '<span class="danger">⚠️ ABOVE → Resp Acidosis</span>'; mixedDetected = true; mixedComponents.push('Metabolic Alkalosis + Respiratory Acidosis'); }
+                else html += '<span class="ok">✓ Appropriate</span>';
+                html += '</div>';
+
+            } else if (pco2 > 45) {
+                // ═══════════════════════════
+                // RESPIRATORY ACIDOSIS - CORRECTED
+                // Acute:  ΔHCO₃⁻ = 1 per 10 mmHg ΔPaCO₂
+                // Chronic: ΔHCO₃⁻ = 4 per 10 mmHg ΔPaCO₂
+                // ═══════════════════════════
+                var deltaPCO2 = pco2 - 40;
+                var acuteExpectedHCO3 = 24 + (deltaPCO2 / 10) * 1;
+                var chronicExpectedHCO3 = 24 + (deltaPCO2 / 10) * 4;
+
+                html += '<div class="calc-box">';
+                html += '<strong>🔬 Respiratory Acidosis Compensation:</strong><br><br>';
+                html += '<span style="color:var(--info);">ΔPaCO₂ = ' + pco2.toFixed(0) + ' − 40 = ' + deltaPCO2.toFixed(0) + ' mmHg</span><br><br>';
+                
+                html += '<table class="compensation-table">';
+                html += '<tr><th>Type</th><th>Formula</th><th>Expected HCO₃⁻</th><th>Range</th></tr>';
+                html += '<tr><td><strong>ACUTE</strong></td><td>24 + ΔPaCO₂/10 × 1</td><td><strong>' + acuteExpectedHCO3.toFixed(0) + '</strong></td><td>' + (acuteExpectedHCO3 - 2).toFixed(0) + ' – ' + (acuteExpectedHCO3 + 2).toFixed(0) + '</td></tr>';
+                html += '<tr><td><strong>CHRONIC</strong></td><td>24 + ΔPaCO₂/10 × 4</td><td><strong>' + chronicExpectedHCO3.toFixed(0) + '</strong></td><td>' + (chronicExpectedHCO3 - 2).toFixed(0) + ' – ' + (chronicExpectedHCO3 + 2).toFixed(0) + '</td></tr>';
+                html += '</table><br>';
+                
+                html += '<strong>Measured HCO₃⁻ = <span class="answer">' + hco3 + ' mmol/L</span></strong><br><br>';
+
+                // Determine which compensation pattern fits
+                var nearAcute = Math.abs(hco3 - acuteExpectedHCO3) <= 2;
+                var nearChronic = Math.abs(hco3 - chronicExpectedHCO3) <= 2;
+                var aboveAcute = hco3 > acuteExpectedHCO3 + 2;
+                var belowChronic = hco3 < chronicExpectedHCO3 - 2;
+
+                if (nearAcute) {
+                    html += '<div class="highlight-box"><span class="ok">✓ HCO₃⁻ matches ACUTE compensation → <strong>Pure Acute Respiratory Acidosis</strong></span></div>';
+                    respDisorder = 'Acute Respiratory Acidosis';
+                } else if (nearChronic) {
+                    html += '<div class="highlight-box"><span class="ok">✓ HCO₃⁻ matches CHRONIC compensation → <strong>Pure Chronic Respiratory Acidosis</strong></span></div>';
+                    respDisorder = 'Chronic Respiratory Acidosis';
+                } else if (aboveAcute && belowChronic) {
+                    html += '<div class="highlight-box">';
+                    html += '<span style="color:var(--warning);font-weight:700;">⚠️ HCO₃⁻ is BETWEEN Acute and Chronic compensation!</span><br>';
+                    html += '• Above acute expected (' + acuteExpectedHCO3.toFixed(0) + ') → Not pure acute<br>';
+                    html += '• Below chronic expected (' + chronicExpectedHCO3.toFixed(0) + ') → Not pure chronic<br>';
+                    html += '<strong>→ ACUTE-ON-CHRONIC RESPIRATORY ACIDOSIS</strong><br>';
+                    html += '<span style="font-size:0.65rem;color:var(--text-light);">(Chronic CO₂ retention with acute exacerbation)</span>';
+                    html += '</div>';
+                    respDisorder = 'Acute-on-Chronic Respiratory Acidosis';
+                    mixedDetected = true;
+                    mixedComponents.push('Acute-on-Chronic Respiratory Acidosis');
+                } else if (hco3 > chronicExpectedHCO3 + 2) {
+                    html += '<div class="highlight-box"><span class="warn">⚠️ HCO₃⁻ ABOVE chronic expected → <strong>Respiratory Acidosis + Metabolic Alkalosis</strong></span></div>';
+                    respDisorder = 'Respiratory Acidosis + Metabolic Alkalosis';
+                    mixedDetected = true;
+                    mixedComponents.push('Respiratory Acidosis + Metabolic Alkalosis');
+                } else if (hco3 < acuteExpectedHCO3 - 2) {
+                    html += '<div class="highlight-box"><span class="danger">⚠️ HCO₃⁻ BELOW acute expected → <strong>Respiratory Acidosis + Metabolic Acidosis</strong></span></div>';
+                    respDisorder = 'Respiratory Acidosis + Metabolic Acidosis';
+                    mixedDetected = true;
+                    mixedComponents.push('Respiratory Acidosis + Metabolic Acidosis');
+                }
+                html += '</div>';
+
+            } else if (pco2 < 35) {
+                // RESPIRATORY ALKALOSIS
+                var deltaPCO2_alk = 40 - pco2;
+                var acuteExpectedHCO3_alk = 24 - (deltaPCO2_alk / 10) * 2;
+                var chronicExpectedHCO3_alk = 24 - (deltaPCO2_alk / 10) * 5;
+                
+                html += '<div class="calc-box">';
+                html += '<strong>Respiratory Alkalosis Compensation:</strong><br>';
+                html += 'Acute expected HCO₃⁻ = <span class="answer">' + acuteExpectedHCO3_alk.toFixed(0) + '</span> (↓2 per 10 mmHg)<br>';
+                html += 'Chronic expected HCO₃⁻ = <span class="answer">' + chronicExpectedHCO3_alk.toFixed(0) + '</span> (↓5 per 10 mmHg)<br>';
+                html += 'Measured = <strong>' + hco3 + '</strong><br>';
+                if (Math.abs(hco3 - acuteExpectedHCO3_alk) <= 2) html += '<span class="ok">✓ Acute compensation</span>';
+                else if (Math.abs(hco3 - chronicExpectedHCO3_alk) <= 2) html += '<span class="ok">✓ Chronic compensation</span>';
+                else if (hco3 < chronicExpectedHCO3_alk - 2) { html += '<span class="danger">⚠️ Too low → Met Acidosis</span>'; mixedDetected = true; mixedComponents.push('Respiratory Alkalosis + Metabolic Acidosis'); }
+                else if (hco3 > acuteExpectedHCO3_alk + 2) { html += '<span class="warn">⚠️ Too high → Met Alkalosis</span>'; mixedDetected = true; mixedComponents.push('Respiratory Alkalosis + Metabolic Alkalosis'); }
+                html += '</div>';
+            }
+            html += '</div></div>';
+
+            // STEP 3b: HAGMA with Inappropriately Normal/HIGH HCO₃⁻
+            var hagmaPresent = (agClassification === 'true_hagma' || agClassification === 'borderline_hagma');
+            var hco3InappropriatelyHigh = hagmaPresent && hco3 >= 22;
+            if (hco3InappropriatelyHigh) {
+                var expectedHCO3 = 24 - (finalAG - 12);
+                html += '<div class="result-block"><div class="block-header header-mix">🚨 HAGMA with Normal/HIGH HCO₃⁻</div><div class="block-body"><div class="alert alert-gold">';
+                html += '<strong>AG = ' + finalAG.toFixed(1) + ' but HCO₃⁻ = ' + hco3 + ' (expected ≈ ' + expectedHCO3.toFixed(0) + ')</strong><br>';
+                html += '→ HAGMA + METABOLIC ALKALOSIS</div></div></div>';
+                mixedDetected = true;
+                if (!mixedComponents.some(function(c) { return c.indexOf('Metabolic Alkalosis') >= 0 && c.indexOf('HAGMA') >= 0; })) {
+                    mixedComponents.push('HAGMA + Metabolic Alkalosis');
+                }
+            }
+
+            // STEP 5: Delta Ratio for HAGMA
+            if (hagmaPresent && hco3 < 24 && !hco3InappropriatelyHigh) {
+                var dAG = finalAG - 12, dHCO3 = 24 - hco3;
+                if (dHCO3 > 0) {
+                    var ratio = dAG / dHCO3;
+                    html += '<div class="result-block"><div class="block-header header-mix" onclick="toggleSection(this)">📐 Step 5: Delta Ratio = <strong>' + ratio.toFixed(2) + '</strong> ▾</div>';
+                    html += '<div class="block-body"><div class="calc-box">Delta Ratio = (' + finalAG.toFixed(1) + ' − 12) / (24 − ' + hco3 + ') = ' + ratio.toFixed(2) + '</div>';
+                    if (ratio < 0.4 || (ratio >= 0.4 && ratio < 0.8)) {
+                        html += '<div class="alert alert-red"><strong>🔴 HAGMA + NAGMA!</strong> (Ratio ' + ratio.toFixed(2) + ')</div>';
+                        mixedDetected = true;
+                        if (!mixedComponents.some(function(c) { return c.indexOf('NAGMA') >= 0; })) mixedComponents.push('HAGMA + NAGMA');
+                    } else if (ratio > 2.0) {
+                        html += '<div class="alert alert-yellow"><strong>🟡 HAGMA + Metabolic Alkalosis!</strong></div>';
+                        mixedDetected = true;
+                        if (!mixedComponents.some(function(c) { return c.indexOf('Metabolic Alkalosis') >= 0; })) mixedComponents.push('HAGMA + Metabolic Alkalosis');
+                    } else if (ratio >= 0.8 && ratio <= 1.2) {
+                        html += '<div class="alert alert-green"><strong>🟢 Pure HAGMA</strong></div>';
+                    }
+                    html += '</div></div>';
+                }
+            }
+
+            // ═══════════════════════════
+            // FINAL DIAGNOSIS - UPDATED
+            // ═══════════════════════════
+            if (mixedDetected) {
+                var unique = [];
+                mixedComponents.forEach(function(c) { if (unique.indexOf(c) === -1) unique.push(c); });
+                finalDx = unique.join(' + ');
+            } else if (respDisorder) {
+                finalDx = respDisorder;
+            } else if (agClassification === 'mild_from_alkalosis') {
+                finalDx = 'Pure Metabolic Alkalosis (AG mildly elevated from alkalosis)';
+            } else if (hco3 < 22) {
+                finalDx = agClassification === 'true_hagma' ? 'Pure HAGMA' : 'Pure NAGMA';
+            } else if (hco3 > 26) {
+                finalDx = 'Pure Metabolic Alkalosis';
+            } else if (agClassification === 'normal') {
+                finalDx = 'Normal Acid-Base Status';
+            } else {
+                finalDx = 'Unclassified Disorder';
+            }
+
+            html += '<div class="final-dx-card">';
+            html += '<div class="dx-label">Final Diagnosis</div>';
+            html += '<div class="dx-text">' + finalDx + '</div>';
+            html += '<span class="badge ' + (mixedDetected ? 'badge-gold' : 'badge-green') + '" style="margin-top:8px;">' + (mixedDetected ? '⚠️ MIXED' : '✓ SIMPLE') + '</span>';
+            html += '</div>';
+
+            $('resultsContent').innerHTML = html;
+            displayTrend();
+        }
+
+        initValidation();
+        console.log('✅ Acid-Base Analyzer Pro v6.0 - CORRECTED RESPIRATORY COMPENSATION');
+        console.log('🔧 Acute Resp Acidosis: ΔHCO₃⁻ = 1 per 10 mmHg ΔPaCO₂');
+        console.log('🔧 Chronic Resp Acidosis: ΔHCO₃⁻ = 4 per 10 mmHg ΔPaCO₂');
+        console.log('🔧 Acute-on-Chronic: HCO₃⁻ between acute and chronic expected');
+        console.log('📋 Test: pH 7.18, PCO2 80, HCO3 33 → Acute-on-Chronic Respiratory Acidosis');
+    </script>
+</body>
+</html>
